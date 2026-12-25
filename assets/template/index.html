@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#1b2742" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 29 10v12L16 29 3 22V10z' fill='%23efeeea' stroke='%233b3835' stroke-width='2'/><path d='M16 16 29 10M16 16v13M16 16 3 10' stroke='%233b3835' stroke-width='2' fill='none'/></svg>" />
+    <title>Room</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js",
+          "three/addons/": "./vendor/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <div id="scene"></div>
+
+    <header class="panel info" id="info">
+      <div class="eyebrow" id="title"></div>
+      <div class="clock" id="time">--:--</div>
+      <div class="date" id="date"></div>
+      <div class="row weather">
+        <span id="wicon"></span>
+        <span id="wtext"></span>
+      </div>
+      <div class="row status"><span class="dot" id="sdot"></span><span id="stext"></span></div>
+    </header>
+
+    <div class="hint" id="hint"></div>
+
+    <nav class="panel toolbar" id="toolbar">
+      <div class="group">
+        <button id="rotL"></button>
+        <button id="rotR"></button>
+      </div>
+      <div class="sep"></div>
+      <div class="group">
+        <button id="zoomOut"></button>
+        <button id="zoomIn"></button>
+        <button id="home"></button>
+        <button id="resetFurniture"></button>
+      </div>
+      <div class="sep"></div>
+      <div class="group time">
+        <input id="scrub" type="range" min="0" max="1439" step="1" />
+        <button id="live" class="live on"><span class="pulse"></span><span id="liveLabel"></span></button>
+      </div>
+    </nav>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
