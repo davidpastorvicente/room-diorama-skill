@@ -1,20 +1,30 @@
 // SAMPLE ROOM — replace the geometry below with the real room; keep the helpers and the returned shape.
 //
+// Every measurement comes from room.yaml (D): no sizes or positions are typed in here. Only derived values
+// (centres, gaps, the far edge of something) are calculated, plus small modelling details that nobody
+// measures (bevels, seams, how far a knob stands out).
+//
 // Units: everything is authored in centimetres and converted with cm(); 1 three.js unit = 1 m.
 // Local origin: inner corner of the west and north walls. X → east, Z → south, Y up.
 // (Write down here how photo directions map to these axes, e.g. "photo 3 looks west: photo-left = +Z".)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as T from './textures.js';
+import { DATA as D, hours } from './config.js';
 
 const cm = (v) => v / 100;
-export const H = 260; // ceiling height
+export const H = D.room.ceiling;
 export const CUT = 0.13; // fraction of wall height kept when a wall folds down for the camera
+
+// Main room lines (cm, local)
+const XE = D.room.width; // east wall
+const ZS = D.room.depth; // south wall
+const WT = D.room.walls; // wall thickness
 
 // Footprint (cm, local): outer extents including wall thickness, and the clear interior.
 export const ROOM = {
-  x0: -25, x1: 390, z0: -10, z1: 310,
-  inner: { x0: 0, x1: 380, z0: 0, z1: 300 },
+  x0: -WT.west, x1: XE + WT.east, z0: -WT.north, z1: ZS + WT.south,
+  inner: { x0: 0, x1: XE, z0: 0, z1: ZS },
 };
 
 const shadowOnly = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -59,6 +69,7 @@ export function soften(mesh, amp, seed = 1, freq = 9) {
 }
 
 export function buildRoom({ lowQuality = false } = {}) {
+  const R = D.routine;
   const root = new THREE.Group();
   root.name = 'room';
   root.position.set(-cm((ROOM.x0 + ROOM.x1) / 2), 0, -cm((ROOM.z0 + ROOM.z1) / 2)); // centre the diorama
@@ -117,7 +128,8 @@ export function buildRoom({ lowQuality = false } = {}) {
     proxies.add(box(x0, x1, y0, y1, z0, z1, shadowOnly, { receive: false }));
     return m;
   };
-  const skirting = (side, x0, x1, z0, z1, h = 7) =>
+  const SK = D.skirting.thickness;
+  const skirting = (side, x0, x1, z0, z1, h = D.skirting.height) =>
     sides[side].walls.add(box(x0, x1, 0, h, z0, z1, M.white, { cast: false }));
 
   // Things mounted on a wall face. face = which wall; u = position along it (x for N/S, z for W/E);
@@ -134,13 +146,14 @@ export function buildRoom({ lowQuality = false } = {}) {
   };
   const rocker = new THREE.MeshStandardMaterial({ color: '#fbfbf9', roughness: 0.35 });
   const seam = new THREE.MeshStandardMaterial({ color: '#c9c8c3', roughness: 0.6 });
-  const wallSwitch = (g, x, y) => {
-    g.add(box(x - 4.3, x + 4.3, y - 4.3, y + 4.3, 0, 1, M.white, { r: 0.4 }));
+  // switch and socket plates centred at (x, y), `s` across
+  const wallSwitch = (g, x, y, s = 8.6) => {
+    g.add(box(x - s / 2, x + s / 2, y - s / 2, y + s / 2, 0, 1, M.white, { r: 0.4 }));
     g.add(box(x - 2.8, x + 2.8, y - 2.8, y + 2.8, 1, 1.7, rocker, { r: 0.3 }));
     g.add(box(x - 2.8, x + 2.8, y - 0.12, y + 0.12, 1.6, 1.75, seam, { cast: false }));
   };
-  const socket = (g, x, y) => {
-    g.add(box(x - 4.3, x + 4.3, y - 4.3, y + 4.3, 0, 1, M.white, { r: 0.4 }));
+  const socket = (g, x, y, s = 8.6) => {
+    g.add(box(x - s / 2, x + s / 2, y - s / 2, y + s / 2, 0, 1, M.white, { r: 0.4 }));
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(cm(2.7), cm(2.7), cm(0.4), 24), seam);
     cup.rotation.x = Math.PI / 2;
     cup.position.set(cm(x), cm(y), cm(1.05));
@@ -179,101 +192,176 @@ export function buildRoom({ lowQuality = false } = {}) {
   proxies.add(box(ROOM.x0, ROOM.x1, H, H + 12, ROOM.z0, ROOM.z1, shadowOnly, { receive: false }));
 
   // ---------- N: plain wall behind the bed ----------
-  wall('N', -25, 390, 0, H, -10, 0);
-  skirting('N', 0, 380, 0, 1.2);
-  onWall('N', 135, 0, (g) => socket(g, 0, 30));
+  wall('N', ROOM.x0, ROOM.x1, 0, H, ROOM.z0, 0);
+  skirting('N', 0, XE, 0, SK);
+  {
+    const so = D.socket;
+    onWall('N', so.from_west + so.size / 2, 0, (g) => socket(g, 0, so.from_floor + so.size / 2, so.size));
+  }
 
   // ---------- S: wall with a framed poster ----------
-  wall('S', -25, 390, 0, H, 300, 310);
-  skirting('S', 0, 380, 298.8, 300);
-  onWall('S', 230, 300, (g) => picture(g, 0, 150, 50, 70, T.posterTexture({ lines: ['SAMPLE'] })));
+  wall('S', ROOM.x0, ROOM.x1, 0, H, ZS, ROOM.z1);
+  skirting('S', 0, XE, ZS - SK, ZS);
+  {
+    const po = D.poster;
+    onWall('S', po.from_west + po.width / 2, ZS, (g) =>
+      picture(g, 0, po.from_floor + po.height / 2, po.width, po.height, T.posterTexture({ lines: ['SAMPLE'] })));
+  }
 
-  // ---------- W: façade with a window (opening z 110–210, sill 90, head 220) ----------
-  wall('W', -25, 0, 0, H, 0, 110);
-  wall('W', -25, 0, 0, H, 210, 300);
-  wall('W', -25, 0, 0, 90, 110, 210);
-  wall('W', -25, 0, 220, H, 110, 210);
-  skirting('W', 0, 1.2, 0, 300);
+  // ---------- W: façade with a window ----------
+  const WI = D.window;
+  const wz0 = WI.from_north; // opening, plaster to plaster
+  const wz1 = wz0 + WI.width;
+  const wy0 = WI.from_floor;
+  const wy1 = wy0 + WI.height;
+  wall('W', ROOM.x0, 0, 0, H, 0, wz0);
+  wall('W', ROOM.x0, 0, 0, H, wz1, ZS);
+  wall('W', ROOM.x0, 0, 0, wy0, wz0, wz1);
+  wall('W', ROOM.x0, 0, wy1, H, wz0, wz1);
+  skirting('W', 0, SK, 0, ZS);
   const wd = sides.W.decor;
-  wd.add(box(-14, -8, 90, 95, 110, 210, M.frame)); // frame: bottom, top, sides
-  wd.add(box(-14, -8, 215, 220, 110, 210, M.frame));
-  wd.add(box(-14, -8, 95, 215, 110, 115, M.frame));
-  wd.add(box(-14, -8, 95, 215, 205, 210, M.frame));
-  wd.add(box(-14, -8, 95, 215, 158, 162, M.frame)); // mullion between the two leaves
-  wd.add(box(-11.5, -10.5, 95, 215, 115, 205, M.glass, { cast: false, receive: false }));
-  wd.add(box(-8, 3, 87, 90, 106, 214, M.white, { r: 0.5 })); // inner sill
+  {
+    const fr = WI.frame;
+    const [fx0, fx1] = [-WI.reveal - 6, -WI.reveal]; // frame, 6 deep
+    const wzm = (wz0 + wz1) / 2;
+    wd.add(box(fx0, fx1, wy0, wy0 + fr, wz0, wz1, M.frame)); // frame: bottom, top, sides
+    wd.add(box(fx0, fx1, wy1 - fr, wy1, wz0, wz1, M.frame));
+    wd.add(box(fx0, fx1, wy0 + fr, wy1 - fr, wz0, wz0 + fr, M.frame));
+    wd.add(box(fx0, fx1, wy0 + fr, wy1 - fr, wz1 - fr, wz1, M.frame));
+    wd.add(box(fx0, fx1, wy0 + fr, wy1 - fr, wzm - 2, wzm + 2, M.frame)); // mullion between the two leaves
+    wd.add(box(fx0 + 2.5, fx0 + 3.5, wy0 + fr, wy1 - fr, wz0 + fr, wz1 - fr, M.glass, { cast: false, receive: false }));
+    const SI = WI.inner_sill;
+    wd.add(box(fx1, SI.protrudes, wy0 - SI.thickness, wy0, wz0 - SI.overhang, wz1 + SI.overhang, M.white, { r: 0.5 }));
+  }
   // exterior roller blind: a pivot at the top of the opening, scaled in Y by the ambience (0 up → 1 down)
   const blindPivot = new THREE.Group();
-  blindPivot.position.set(cm(-19), cm(220), cm(160));
-  const blind = new THREE.Mesh(new THREE.PlaneGeometry(cm(100), cm(130)), M.blind);
+  blindPivot.position.set(cm(-WI.reveal - 11), cm(wy1), cm((wz0 + wz1) / 2));
+  const blind = new THREE.Mesh(new THREE.PlaneGeometry(cm(WI.width), cm(WI.height)), M.blind);
   blind.rotation.y = Math.PI / 2;
-  blind.position.y = -cm(130) / 2;
+  blind.position.y = -cm(WI.height) / 2;
   blindPivot.add(blind);
   wd.add(blindPivot);
-  onWall('W', 260, 0, (g) => picture(g, 0, 150, 40, 30, T.photoTexture(3)));
+  {
+    const ph = D.photo;
+    onWall('W', ZS - ph.from_south - ph.width / 2, 0, (g) =>
+      picture(g, 0, ph.from_floor + ph.height / 2, ph.width, ph.height, T.photoTexture(3)));
+  }
 
-  // ---------- E: entrance door (opening z 30–112, height 210) ----------
-  wall('E', 380, 390, 0, H, -10, 30);
-  wall('E', 380, 390, 0, H, 112, 310);
-  wall('E', 380, 390, 210, H, 30, 112);
-  root.add(box(380, 390, -0.2, 0.2, 30, 112, M.floor)); // threshold
-  skirting('E', 378.8, 380, 0, 25);
-  skirting('E', 378.8, 380, 117, 300);
+  // ---------- E: entrance door ----------
+  const DO = D.door;
+  const dz0 = DO.from_north; // opening
+  const dz1 = dz0 + DO.width;
+  const ca = DO.casing;
+  const cx0 = XE - ca.protrudes;
+  wall('E', XE, ROOM.x1, 0, H, ROOM.z0, dz0);
+  wall('E', XE, ROOM.x1, 0, H, dz1, ROOM.z1);
+  wall('E', XE, ROOM.x1, DO.height, H, dz0, dz1);
+  root.add(box(XE, ROOM.x1, -0.2, 0.2, dz0, dz1, M.floor)); // threshold
+  skirting('E', XE - SK, XE, 0, dz0 - ca.width);
+  skirting('E', XE - SK, XE, dz1 + ca.width, ZS);
   const ed = sides.E.decor;
-  ed.add(box(378.5, 380, 0, 215, 25, 30, M.white)); // casing
-  ed.add(box(378.5, 380, 0, 215, 112, 117, M.white));
-  ed.add(box(378.5, 380, 210, 215, 30, 112, M.white));
-  ed.add(box(382, 386, 0, 209, 30.5, 111.5, M.whiteGloss)); // closed leaf
-  ed.add(box(379.5, 382, 99, 103, 100, 104, M.steel, { r: 0.5 })); // lever: rose + handle
-  ed.add(box(377.5, 379.5, 100, 102, 92, 104, M.steel, { r: 0.6 }));
-  onWall('E', 125, 380, (g) => wallSwitch(g, 0, 105));
+  ed.add(box(cx0, XE, 0, DO.height + ca.width, dz0 - ca.width, dz0, M.white)); // casing
+  ed.add(box(cx0, XE, 0, DO.height + ca.width, dz1, dz1 + ca.width, M.white));
+  ed.add(box(cx0, XE, DO.height, DO.height + ca.width, dz0, dz1, M.white));
+  ed.add(box(XE + 2, XE + 2 + DO.leaf_thickness, 0, DO.height - 1, dz0 + 0.5, dz1 - 0.5, M.whiteGloss)); // closed leaf
+  {
+    const HA = DO.handle; // lever: rose + handle
+    const [hy, hz] = [HA.centre_from_floor, dz1 - HA.from_edge];
+    ed.add(box(XE - 0.5, XE + 2, hy - 2, hy + 2, hz - 2, hz + 2, M.steel, { r: 0.5 }));
+    ed.add(box(XE - 2.5, XE - 0.5, hy - 1, hy + 1, hz + 2 - HA.length, hz + 2, M.steel, { r: 0.6 }));
+  }
+  {
+    const sw = D.switch;
+    onWall('E', dz1 + ca.width + sw.from_casing + sw.size / 2, XE, (g) => wallSwitch(g, 0, sw.from_floor + sw.size / 2, sw.size));
+  }
 
-  // ---------- bed (140 × 200) against the north wall ----------
+  // ---------- bed against the north wall ----------
+  const BE = D.bed;
+  const bx0 = BE.from_west;
+  const bx1 = bx0 + BE.width;
+  const bxm = (bx0 + bx1) / 2;
+  const hb = BE.headboard;
+  const bz0 = hb.thickness; // the base starts at the headboard
+  const bz1 = bz0 + BE.length;
+  const top = BE.base_height + BE.mattress_height;
   const bed = new THREE.Group();
-  bed.add(box(146, 294, 0, 110, 0, 8, M.fabric, { r: 3 })); // upholstered headboard
-  bed.add(box(150, 290, 0, 30, 8, 208, M.white, { r: 1 }));
-  bed.add(box(151, 289, 0, 3, 9, 207, M.black, { cast: false })); // recessed kick
-  bed.add(box(151, 289, 30, 50, 9, 207, M.sheet, { r: 5 })); // mattress
-  bed.add(soften(box(148, 292, 20, 57, 45, 210, M.duvet, { r: 6 }), cm(0.9), 4, 7));
-  bed.add(soften(box(156, 216, 50, 64, 12, 44, M.duvet, { r: 6 }), cm(0.6), 2, 6)); // pillows
-  bed.add(soften(box(224, 284, 50, 64, 12, 44, M.duvet, { r: 6 }), cm(0.6), 3, 6));
+  bed.add(box(bxm - hb.width / 2, bxm + hb.width / 2, 0, hb.height, 0, hb.thickness, M.fabric, { r: 3 })); // upholstered headboard
+  bed.add(box(bx0, bx1, 0, BE.base_height, bz0, bz1, M.white, { r: 1 }));
+  bed.add(box(bx0 + 1, bx1 - 1, 0, 3, bz0 + 1, bz1 - 1, M.black, { cast: false })); // recessed kick
+  bed.add(box(bx0 + 1, bx1 - 1, BE.base_height, top, bz0 + 1, bz1 - 1, M.sheet, { r: 5 })); // mattress
+  bed.add(soften(box(bx0 - 2, bx1 + 2, BE.base_height - 10, top + 7, bz0 + 37, bz1 + 2, M.duvet, { r: 6 }), cm(0.9), 4, 7));
+  const pw = (BE.width - 20) / 2; // two pillows
+  bed.add(soften(box(bx0 + 6, bx0 + 6 + pw, top, top + 14, bz0 + 4, bz0 + 36, M.duvet, { r: 6 }), cm(0.6), 2, 6));
+  bed.add(soften(box(bx1 - 6 - pw, bx1 - 6, top, top + 14, bz0 + 4, bz0 + 36, M.duvet, { r: 6 }), cm(0.6), 3, 6));
   furniture.add(bed);
 
   // ---------- bedside table with lamp ----------
+  const NS = D.nightstand;
+  const nx0 = bxm + hb.width / 2 + NS.from_headboard;
+  const nx1 = nx0 + NS.width;
+  const [nz0, nz1] = [2, 2 + NS.depth]; // just clear of the wall
   const nightstand = new THREE.Group();
-  nightstand.add(box(298, 340, 0, 48, 2, 42, M.white, { r: 0.8 }));
-  nightstand.add(box(298, 340, 48, 50, 2, 42, M.wood, { r: 0.5 }));
-  nightstand.add(box(299, 339, 24, 24.4, 41.9, 42.1, M.black, { cast: false })); // drawer gap
-  nightstand.add(cyl(3, 20, M.white, 319, 50, 22));
-  const shade = cyl(10, 16, M.lampShade, 319, 68, 22, 32);
+  nightstand.add(box(nx0, nx1, 0, NS.height - 2, nz0, nz1, M.white, { r: 0.8 }));
+  nightstand.add(box(nx0, nx1, NS.height - 2, NS.height, nz0, nz1, M.wood, { r: 0.5 }));
+  nightstand.add(box(nx0 + 1, nx1 - 1, NS.height / 2 - 1, NS.height / 2 - 0.6, nz1 - 0.1, nz1 + 0.1, M.black, { cast: false })); // drawer gap
+  const LA = D.lamp;
+  const [lx, lz] = [(nx0 + nx1) / 2, (nz0 + nz1) / 2];
+  const shadeY = NS.height + LA.height - LA.shade.height; // where the shade starts
+  nightstand.add(cyl(3, shadeY - NS.height + 2, M.white, lx, NS.height, lz));
+  const shade = cyl(LA.shade.diameter / 2, LA.shade.height, M.lampShade, lx, shadeY, lz, 32);
   shade.castShadow = false;
   nightstand.add(shade);
   furniture.add(nightstand);
 
-  // ---------- wardrobe along the east wall ----------
+  // ---------- wardrobe in the south-east corner ----------
+  const WA = D.wardrobe;
+  const ax0 = XE - WA.depth;
+  const az0 = ZS - WA.width;
   const wardrobe = new THREE.Group();
-  wardrobe.add(box(320, 380, 0, 240, 130, 300, M.whiteGloss));
-  for (const z of [172.5, 215, 257.5]) wardrobe.add(box(319.8, 320, 4, 236, z - 0.2, z + 0.2, M.black, { cast: false }));
-  for (const z of [168, 177, 253, 262]) wardrobe.add(box(317.5, 320, 100, 140, z - 0.6, z + 0.6, M.steel, { r: 0.5 }));
+  wardrobe.add(box(ax0, XE, 0, WA.height, az0, ZS, M.whiteGloss));
+  const doorW = WA.width / WA.doors;
+  for (let i = 1; i < WA.doors; i++) {
+    const z = az0 + i * doorW;
+    wardrobe.add(box(ax0 - 0.2, ax0, 4, WA.height - 4, z - 0.2, z + 0.2, M.black, { cast: false }));
+  }
+  // a pair of handles where each pair of doors meets
+  const HD = WA.handles;
+  for (let i = 1; i < WA.doors; i += 2) {
+    const z = az0 + i * doorW;
+    for (const hz of [z - HD.from_meeting_edge, z + HD.from_meeting_edge]) {
+      wardrobe.add(box(ax0 - 2.5, ax0, HD.centre_from_floor - HD.length / 2, HD.centre_from_floor + HD.length / 2, hz - 0.6, hz + 0.6, M.steel, { r: 0.5 }));
+    }
+  }
   // Tall built-ins standing against a wall go in that side's `walls` group so they fold down with it
   // (otherwise they hide the room when that wall faces the camera). Still listed in obstacles.
   sides.E.walls.add(wardrobe);
-  proxies.add(box(320, 380, 0, 240, 130, 300, shadowOnly, { receive: false })); // keeps its shadow when folded
-  wall('E', 320, 380, 240, H, 130, 300); // bulkhead above it: part of the wall, so it folds with it
+  proxies.add(box(ax0, XE, 0, WA.height, az0, ZS, shadowOnly, { receive: false })); // keeps its shadow when folded
+  wall('E', ax0, XE, WA.height, H, az0, ZS); // bulkhead above it: part of the wall, so it folds with it
 
   // ---------- desk in the south-west corner ----------
+  const DE = D.desk;
+  const kx0 = DE.from_west;
+  const kx1 = kx0 + DE.depth;
+  const kz1 = ZS - DE.from_south;
+  const kz0 = kz1 - DE.width;
   const desk = new THREE.Group();
-  desk.add(box(2, 62, 72, 75, 200, 298, M.wood, { r: 0.5 }));
-  for (const [x, z] of [[6, 204], [58, 204], [6, 294], [58, 294]]) desk.add(box(x - 2, x + 2, 0, 72, z - 2, z + 2, M.black));
-  desk.add(box(12, 42, 75, 77, 230, 265, M.black, { r: 0.6 })); // laptop
+  desk.add(box(kx0, kx1, DE.height - DE.top_thickness, DE.height, kz0, kz1, M.wood, { r: 0.5 }));
+  for (const x of [kx0 + 4, kx1 - 4]) {
+    for (const z of [kz0 + 4, kz1 - 4]) desk.add(box(x - 2, x + 2, 0, DE.height - DE.top_thickness, z - 2, z + 2, M.black));
+  }
+  const kzm = (kz0 + kz1) / 2;
+  desk.add(box(kx0 + 10, kx0 + 40, DE.height, DE.height + 2, kzm - 17.5, kzm + 17.5, M.black, { r: 0.6 })); // laptop
   furniture.add(desk);
 
   // ---------- plant ----------
+  const PL = D.plant;
+  const pr = PL.pot.diameter / 2;
+  const [px, pz] = [ax0 - PL.from_wardrobe - pr, ZS - PL.from_south - pr];
   const plant = new THREE.Group();
-  plant.add(cyl(14, 30, M.pot, 296, 0, 276));
-  for (const [dx, dy, dz, s] of [[0, 52, 0, 18], [-8, 70, 5, 13], [9, 66, -6, 12], [2, 84, 2, 9]]) {
+  plant.add(cyl(pr, PL.pot.height, M.pot, px, 0, pz));
+  for (const [dx, dy, dz, s] of [[0, 22, 0, 18], [-8, 40, 5, 13], [9, 36, -6, 12], [2, 54, 2, 9]]) {
     const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(cm(s), 1), M.leaf);
-    leaf.position.set(cm(296 + dx), cm(dy), cm(276 + dz));
+    leaf.position.set(cm(px + dx), cm(PL.pot.height + dy), cm(pz + dz));
     leaf.castShadow = true;
     plant.add(leaf);
   }
@@ -289,28 +377,34 @@ export function buildRoom({ lowQuality = false } = {}) {
     chair.add(cyl(2.5, 40, M.steel, 0, 5, 0));
     chair.add(box(-28, 28, 2, 5, -2.5, 2.5, M.black, { r: 1 })); // star base
     chair.add(box(-2.5, 2.5, 2, 5, -28, 28, M.black, { r: 1 }));
-    chair.position.set(cm(90), 0, cm(250));
+    chair.position.set(cm(kx1 + D.chair.from_desk + 23), 0, cm(kzm)); // 23: half the seat
     chair.rotation.y = Math.PI; // facing the desk (-X)
   }
   furniture.add(chair);
 
   // ---------- movable + scheduled: TV on a rolling stand (screen faces local -X) ----------
+  const TV = D.tv;
+  const [sd, sw] = [TV.stand.depth / 2, TV.stand.width / 2];
+  const sc = TV.screen;
+  const screenY = sc.from_floor + sc.height / 2;
   const tv = new THREE.Group();
   tv.name = 'tv';
   {
-    tv.add(box(-20, 20, 2, 5, -18, 18, M.white, { r: 1 }));
-    for (const [x, z] of [[-16, -14], [16, -14], [-16, 14], [16, 14]]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(cm(2), cm(2), cm(1.5), 12), M.black);
-      w.rotation.x = Math.PI / 2;
-      w.position.set(cm(x), cm(2), cm(z));
-      tv.add(w);
+    tv.add(box(-sd, sd, 2, 5, -sw, sw, M.white, { r: 1 }));
+    for (const x of [-sd + 4, sd - 4]) {
+      for (const z of [-sw + 4, sw - 4]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(cm(2), cm(2), cm(1.5), 12), M.black);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(cm(x), cm(2), cm(z));
+        tv.add(w);
+      }
     }
-    tv.add(box(-3, 4, 5, 108, -4.5, 4.5, M.white, { r: 1.5 }));
-    tv.add(box(1, 6, 100, 132, -12, 12, M.white));
-    tv.add(box(-6, 1, 97, 146, -40.5, 40.5, M.black, { r: 0.8 }));
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(cm(79), cm(47)), M.screen);
+    tv.add(box(-3, 4, 5, sc.from_floor + 11, -4.5, 4.5, M.white, { r: 1.5 }));
+    tv.add(box(1, 6, sc.from_floor + 3, sc.from_floor + 35, -12, 12, M.white));
+    tv.add(box(-6, 1, sc.from_floor, sc.from_floor + sc.height, -sc.width / 2, sc.width / 2, M.black, { r: 0.8 }));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(cm(sc.width - 2), cm(sc.height - 2)), M.screen);
     screen.rotation.y = -Math.PI / 2;
-    screen.position.set(cm(-6.05), cm(121.5), 0);
+    screen.position.set(cm(-6.05), cm(screenY), 0);
     tv.add(screen);
   }
   furniture.add(tv);
@@ -329,17 +423,17 @@ export function buildRoom({ lowQuality = false } = {}) {
     size: { w: cm(ROOM.x1 - ROOM.x0), d: cm(ROOM.z1 - ROOM.z0), h: cm(H) },
 
     // Lamps (room-local metres unless parent is given). On while the hour is in [from, to)
-    // (default: wake → sleep from config.js); whenDark: only when it's dark inside.
+    // (default: routine wake → sleep in room.yaml); whenDark: only when it's dark inside.
     // emissive: [material, intensity] pairs that glow with the light. envBoost: extra ambient fill.
     lights: [
-      { id: 'ceiling', label: 'Ceiling light', position: new THREE.Vector3(cm(190), cm(248), cm(150)), color: '#ffe4c4', intensity: 9, castShadow: true, envBoost: 0.12, to: 23, whenDark: true },
-      { id: 'bedside', label: 'Lamp', position: new THREE.Vector3(cm(319), cm(78), cm(22)), color: '#ffb35c', intensity: 1.6, distance: 3.5, from: 23, emissive: [[M.lampShade, 1.6]] },
-      { id: 'tv', label: 'TV', parent: tv, position: new THREE.Vector3(-0.2, 1.21, 0), color: '#7c9cff', intensity: 0.7, distance: 3, from: 22, to: 24, flicker: true, emissive: [[M.screen, 0.9]] },
+      { id: 'ceiling', label: 'Ceiling light', position: new THREE.Vector3(cm(D.ceiling_light.from_west), cm(H - D.ceiling_light.drop), cm(D.ceiling_light.from_north)), color: '#ffe4c4', intensity: 9, castShadow: true, envBoost: 0.12, to: hours(R.ceiling_light_until), whenDark: true },
+      { id: 'bedside', label: 'Lamp', position: new THREE.Vector3(cm(lx), cm(shadeY + LA.shade.height / 2), cm(lz)), color: '#ffb35c', intensity: 1.6, distance: 3.5, from: hours(R.lamp_from), emissive: [[M.lampShade, 1.6]] },
+      { id: 'tv', label: 'TV', parent: tv, position: new THREE.Vector3(-0.2, cm(screenY), 0), color: '#7c9cff', intensity: 0.7, distance: 3, from: hours(R.tv_from), to: hours(R.tv_to), flicker: true, emissive: [[M.screen, 0.9]] },
     ],
 
     // Windows: centre of the glass (room-local m), inward direction, glass size (m) and optional blind pivot.
     windows: [
-      { center: new THREE.Vector3(cm(-4), cm(155), cm(160)), inward: new THREE.Vector3(1, 0, 0), width: 0.95, height: 1.2, blind: blindPivot },
+      { center: new THREE.Vector3(cm(-4), cm((wy0 + wy1) / 2), cm((wz0 + wz1) / 2)), inward: new THREE.Vector3(1, 0, 0), width: cm(WI.width - 2 * WI.frame), height: cm(WI.height - 2 * WI.frame), blind: blindPivot },
     ],
 
     // Furniture the user can drag/rotate. Poses are room-local metres; r = rotation.y.
@@ -349,10 +443,12 @@ export function buildRoom({ lowQuality = false } = {}) {
       tv: {
         default: 'parked',
         spots: {
-          parked: { x: cm(75), z: cm(24), r: Math.PI / 2 }, // against the north wall, screen to +Z
-          watch: { x: cm(220), z: cm(266), r: -Math.PI / 2 }, // facing the bed (screen to -Z)
+          // against the north wall, screen to +Z
+          parked: { x: cm(TV.parked.from_west + sw), z: cm(TV.parked.from_north + sd), r: Math.PI / 2 },
+          // in front of the bed, facing it (screen to -Z)
+          watch: { x: cm(bxm), z: cm(ZS - TV.watching.from_south - sd), r: -Math.PI / 2 },
         },
-        slots: [{ spot: 'watch', from: 22, to: 24 }],
+        slots: [{ spot: 'watch', from: hours(R.tv_from), to: hours(R.tv_to) }],
       },
     },
     // What movables may not overlap: fixed furniture groups, plus raw boxes (room-local metres)

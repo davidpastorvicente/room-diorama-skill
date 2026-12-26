@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Create a new room-diorama project from the bundled template and vendor Three.js into it.
+"""Create a new room-diorama project from the bundled template and vendor Three.js and js-yaml into it.
 
     python3 scaffold.py ~/Desktop/my-room --title "Anna's bedroom" --lang en \
         --city Lisbon --lat 38.72 --lon -9.14 --tz Europe/Lisbon --north 0
 
-    python3 scaffold.py ~/Desktop/my-room --vendor-only          # (re)download three.js only
+    python3 scaffold.py ~/Desktop/my-room --vendor-only          # (re)download the vendored libraries only
     python3 scaffold.py ~/Desktop/my-room --vendor-only --addons geometries/TextGeometry.js
 
-The project has no build step: three.js is loaded from ./vendor through an import map.
+The project has no build step: three.js and js-yaml are loaded from ./vendor through an import map.
+The room's measurements, routine and location live in room.yaml (filled in here from the arguments).
 """
 import argparse
 import re
@@ -21,6 +22,7 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "template"
 THREE_VERSION = "0.188.0"  # last version this template was tested with; "latest" also works
 CDN = "https://cdn.jsdelivr.net/npm/three@{v}/{path}"
 BUILD_FILES = ["build/three.module.js", "build/three.core.js", "LICENSE"]
+JS_YAML = "https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.mjs"  # reads room.yaml
 ADDONS = [  # what the template imports (plus their own relative imports)
     "controls/OrbitControls.js",
     "environments/RoomEnvironment.js",
@@ -62,6 +64,15 @@ def vendor_three(project, version, extra):
         print("Missing addon dependencies, re-run with --vendor-only --addons " + " ".join(sorted(missing)))
 
 
+def vendor_js_yaml(project):
+    dest = project / "vendor" / "js-yaml.mjs"
+    try:
+        fetch(JS_YAML, dest)
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"Could not download {JS_YAML}: {e}")
+    print(f"  vendor/{dest.name}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dest", type=Path)
@@ -87,25 +98,26 @@ def main():
         if (dest / "src" / "room.js").exists() and not a.force:
             sys.exit(f"{dest} already has a project (use --force to overwrite its files).")
         shutil.copytree(TEMPLATE, dest, dirs_exist_ok=True)
-        cfg = dest / "src" / "config.js"
+        yml = dest / "room.yaml"
         values = {
-            "__TITLE__": a.title.replace("'", "\\'"),
+            "__TITLE__": a.title.replace('"', '\\"'),
             "__LANG__": a.lang,
-            "__CITY__": a.city.replace("'", "\\'"),
+            "__CITY__": a.city.replace('"', '\\"'),
             "__LAT__": repr(a.lat),
             "__LON__": repr(a.lon),
             "__TZ__": a.tz,
             "__NORTH__": repr(a.north).removesuffix(".0"),
             "__SLUG__": a.slug or slugify(a.title),
         }
-        text = cfg.read_text()
+        text = yml.read_text()
         for k, v in values.items():
             text = text.replace(k, v)
-        cfg.write_text(text)
+        yml.write_text(text)
         print(f"Project created in {dest}")
 
     print(f"Downloading three@{a.three} …")
     vendor_three(dest, a.three, a.addons)
+    vendor_js_yaml(dest)
     print(f"\nRun:  cd '{dest}' && python3 serve.py   →  http://localhost:8765")
 
 

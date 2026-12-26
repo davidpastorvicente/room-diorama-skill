@@ -1,0 +1,135 @@
+# The room's measurements, routine and location.
+#
+# SAMPLE ROOM. Replace it with the real room. This file is the single source of truth: room.js and
+# config.js read everything from here. Change a number, save and reload the page.
+#
+# - Measurements in cm. Times as "HH:MM".
+# - Each value appears exactly once. Anything that can be worked out from other values (a centre, a gap,
+#   a compartment height…) is not written here: room.js calculates it.
+# - Distances to a wall are to the wall face, never to the skirting.
+# - "from_floor": from the floor to the bottom edge of the thing. "from_<thing>": from the edge of the
+#   thing to <thing>.
+#
+# Markers (in a comment at the end of the line):
+#   no marker  confirmed: measured by the user or taken from a product page or manual
+#   # 📐       from the floor plan: probably right, but not measured
+#   # ⬜       estimated from the photos. Once measured, write the real number and remove the marker
+#   # ref      reference only (e.g. from a manual): the model is shaped to it, but doesn't read it
+#
+# Walls: north (behind the bed), east (entrance door), south (poster), west (façade with the window).
+
+title: "__TITLE__"
+language: __LANG__ # UI language, see src/i18n.js
+storage_key: __SLUG__ # localStorage prefix for the furniture layout
+
+location:
+  name: "__CITY__"
+  latitude: __LAT__
+  longitude: __LON__
+  time_zone: __TZ__
+  # Compass bearing (degrees, clockwise from north) of the north wall as drawn (the plan's -Z direction).
+  # 0 = it really faces north, 90 = east… Drives where the sun comes in.
+  plan_north: __NORTH__
+  weather_refresh_min: 15
+
+routine:
+  wake: "08:00"
+  sleep: "00:30" # lights off until wake
+  blind_lowered_pct: { night: 100, day: 0 } # how far down the roller blind is
+  ceiling_light_until: "23:00" # on from wake, only when it's dark inside
+  lamp_from: "23:00" # the bedside lamp alone, until sleep
+  tv_from: "22:00" # the TV rolls in front of the bed and turns on…
+  tv_to: "24:00" # …until this time; the rest of the day it's parked by the north wall
+
+# ---------------------------------------------------------------------------------------------------------
+
+room:
+  ceiling: 260
+  width: 380 # west wall to east wall
+  depth: 300 # north wall to south wall
+  walls: # thickness (only seen in the cut-away)
+    west: 25 # 📐 façade
+    north: 10 # 📐
+    south: 10 # 📐
+    east: 10 # 📐
+
+skirting: { height: 7, thickness: 1.2 }
+
+# West wall --------------------------------------------------------------------------------------------------
+window: # two leaves with a mullion; exterior roller blind
+  width: 100 # opening, plaster to plaster
+  height: 130
+  from_north: 110
+  from_floor: 90 # sill height
+  frame: 5 # profile width
+  reveal: 8 # from the inner wall face to the frame
+  inner_sill: { protrudes: 3, overhang: 4, thickness: 3 } # ⬜
+photo: { width: 40, height: 30, from_south: 20, from_floor: 135 } # ⬜
+
+# North wall -------------------------------------------------------------------------------------------------
+socket: { size: 8.6, from_west: 131, from_floor: 26 } # ⬜
+
+# East wall --------------------------------------------------------------------------------------------------
+door:
+  width: 82 # opening
+  height: 210
+  from_north: 30
+  casing: { width: 5, protrudes: 1.5 }
+  leaf_thickness: 4
+  handle: # lever, on the south side
+    centre_from_floor: 101
+    from_edge: 10 # from the leaf edge to the centre of the rose
+    length: 12
+switch: { size: 8.6, from_casing: 4, from_floor: 100 } # ⬜
+
+# South wall -------------------------------------------------------------------------------------------------
+poster: { width: 50, height: 70, from_west: 205, from_floor: 115 }
+
+# Furniture --------------------------------------------------------------------------------------------------
+bed: # against the north wall
+  width: 140
+  length: 200
+  from_west: 150
+  base_height: 30
+  mattress_height: 20
+  headboard: { width: 148, height: 110, thickness: 8 } # upholstered, centred on the bed
+
+nightstand: # against the north wall, east of the bed
+  width: 42
+  depth: 40
+  height: 50
+  from_headboard: 4
+lamp: # centred on the nightstand
+  height: 34
+  shade: { diameter: 20, height: 16 }
+
+wardrobe: # built-in, in the south-east corner
+  width: 170
+  depth: 60
+  height: 240 # a bulkhead fills the rest up to the ceiling
+  doors: 4
+  handles: { length: 40, centre_from_floor: 120, from_meeting_edge: 4.5 }
+
+desk: # in the south-west corner
+  width: 98
+  depth: 60
+  height: 75
+  top_thickness: 3
+  from_west: 2
+  from_south: 2
+
+plant: # in the corner between the wardrobe and the south wall
+  pot: { diameter: 28, height: 30 }
+  from_wardrobe: 10
+  from_south: 10
+
+chair: # movable; starts in front of the desk, centred on it
+  from_desk: 5 # from the desk front to the seat
+
+tv: # movable, on a rolling stand
+  screen: { width: 81, height: 49, from_floor: 97 }
+  stand: { width: 36, depth: 40 } # the wheeled base
+  parked: { from_north: 4, from_west: 57 } # its back against the north wall
+  watching: { from_south: 14 } # in front of the bed, centred on it, facing it
+
+ceiling_light: { from_west: 190, from_north: 150, drop: 12 } # centre; drop: from the ceiling to the bulb

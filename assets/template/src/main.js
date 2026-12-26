@@ -1,5 +1,6 @@
 // Engine: renderer, isometric camera, lights driven by time/weather, wall cutaway, UI and movable furniture.
-// Usually you only edit room.js (geometry) and config.js; this file reads everything from buildRoom().
+// Usually you only edit room.yaml (measurements, routine, location) and room.js (geometry); this file reads
+// everything from buildRoom().
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
