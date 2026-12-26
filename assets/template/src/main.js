@@ -369,12 +369,26 @@ const localBox = (o, box = new THREE.Box3()) => {
 };
 const staticBoxes = [...room.obstacles.map((o) => localBox(o)), ...room.fixedBoxes].map((b) => b.expandByScalar(-0.005));
 
+// One box per visible mesh, so movables with an overhang (a TV screen above a small base, a footrest
+// under it) can sit as close to each other as the real pieces do.
+const partBoxes = (o) => {
+  o.updateWorldMatrix(true, true);
+  const out = [];
+  o.traverse((m) => {
+    if (m.isMesh && m.visible) out.push(new THREE.Box3().setFromObject(m).translate(toLocal).expandByScalar(-0.005));
+  });
+  return out;
+};
+
 function fits(obj) {
   const b = localBox(obj, tmpBox);
   const r = room.interior;
   if (b.min.x < r.min.x || b.max.x > r.max.x || b.min.z < r.min.z || b.max.z > r.max.z) return false;
   if (staticBoxes.some((s) => s.intersectsBox(b))) return false;
-  return movableList.every((o) => o === obj || !localBox(o).expandByScalar(-0.005).intersectsBox(b));
+  const others = movableList.filter((o) => o !== obj && localBox(o).expandByScalar(-0.005).intersectsBox(b));
+  if (!others.length) return true;
+  const mine = partBoxes(obj);
+  return others.every((o) => partBoxes(o).every((p) => !mine.some((q) => q.intersectsBox(p))));
 }
 
 // keeps the rotation and moves the piece to the nearest free spot
@@ -398,7 +412,8 @@ const schedules = {};
 function loadSchedules() {
   const saved = readStore(SPOTS_STORE);
   for (const [k, s] of Object.entries(room.schedules ?? {})) {
-    schedules[k] = { ...s, spots: { ...structuredClone(s.spots), ...(saved[k] ?? {}) }, now: null, goal: null };
+    const adjusted = { ...(saved[k] ?? {}) }; // only the spots the user has moved by hand
+    schedules[k] = { ...s, spots: { ...structuredClone(s.spots), ...adjusted }, adjusted, now: null, goal: null };
   }
 }
 loadSchedules();
@@ -436,24 +451,30 @@ function updateSchedules(dt) {
   }
 }
 
-function saveLayout() {
-  const layout = {};
-  const spots = {};
-  for (const [k, o] of Object.entries(movables)) {
-    const s = schedules[k];
-    if (!s) layout[k] = pose(o);
-    else {
-      if (s.now && !s.goal) s.spots[s.now] = pose(o);
-      spots[k] = s.spots;
-    }
+// Only poses the user actually moved are stored. Everything else keeps following the defaults in
+// room.js, so improving a default position later reaches users who never touched that piece.
+let savedLayout = readStore(STORE);
+function saveLayout(moved) {
+  const k = moved && keyOf(moved);
+  if (!k) return;
+  const s = schedules[k];
+  if (!s) {
+    savedLayout[k] = pose(moved);
+    localStorage.setItem(STORE, JSON.stringify(savedLayout));
+  } else if (s.now && !s.goal) {
+    s.spots[s.now] = s.adjusted[s.now] = pose(moved);
+    const spots = Object.fromEntries(Object.entries(schedules).map(([kk, ss]) => [kk, ss.adjusted]));
+    localStorage.setItem(SPOTS_STORE, JSON.stringify(spots));
   }
-  localStorage.setItem(STORE, JSON.stringify(layout));
-  localStorage.setItem(SPOTS_STORE, JSON.stringify(spots));
 }
 
-applyLayout(readStore(STORE));
+applyLayout(savedLayout);
 // a layout saved by an older version of the room may now overlap something: put it back home
-for (const [k, o] of Object.entries(movables)) if (!schedules[k] && !fits(o)) setPose(o, homeLayout[k]);
+for (const [k, o] of Object.entries(movables)) {
+  if (schedules[k] || fits(o)) continue;
+  setPose(o, homeLayout[k]);
+  delete savedLayout[k];
+}
 updateSchedules(0);
 
 function setPointer(e) {
@@ -521,10 +542,11 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endDrag = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
+  const moved = drag.obj;
   drag = null;
   controls.enabled = true;
   canvas.style.cursor = '';
-  saveLayout();
+  saveLayout(moved);
   hint.classList.add('show');
   clearTimeout(endDrag.t);
   endDrag.t = setTimeout(() => hint.classList.remove('show'), 2500);
@@ -538,7 +560,7 @@ function rotateSelected(obj = selected) {
   const prevR = obj.rotation.y;
   const prevP = obj.position.clone();
   obj.rotation.y = prevR + Math.PI / 4;
-  if (nudgeToFit(obj)) return saveLayout();
+  if (nudgeToFit(obj)) return saveLayout(obj);
   obj.rotation.y = prevR;
   obj.position.copy(prevP);
 }
@@ -555,6 +577,7 @@ addEventListener('keydown', (e) => {
 $('resetFurniture').onclick = () => {
   localStorage.removeItem(STORE);
   localStorage.removeItem(SPOTS_STORE);
+  savedLayout = {};
   applyLayout(homeLayout);
   loadSchedules();
   updateSchedules(0);
