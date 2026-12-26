@@ -1,11 +1,12 @@
 # Engine architecture
 
 ```
-index.html      import map (three → ./vendor), UI skeleton (info card, toolbar, hint), loads src/main.js
+index.html      import map (three, js-yaml → ./vendor), UI skeleton (info card, toolbar, hint), loads src/main.js
 style.css       glass cards, day/night theme (body.night), mobile layout (≤640px), ?ui=0 hides UI
 serve.py        no-cache threaded static server (+ prints LAN URL)
-vendor/         three.module.js, three.core.js, addons/ (downloaded by scripts/scaffold.py)
-src/config.js   per-room settings
+vendor/         three.module.js, three.core.js, addons/, js-yaml.mjs (downloaded by scripts/scaffold.py)
+room.yaml       every measurement, title, language, location and routine: the single source of truth
+src/config.js   loads room.yaml → DATA (as written, cm) and CONFIG (engine settings); hours("HH:MM")
 src/i18n.js     UI strings per language
 src/room.js     buildRoom(): geometry + declarations (the only big file you write)
 src/textures.js procedural canvas textures
@@ -35,6 +36,8 @@ src/main.js     renderer, camera, lights, cutaway, UI, drag & drop, schedules, r
 | `interior` | Box3 | Allowed area for movables (room-local m) |
 
 Also export `CUT` (folded wall height fraction).
+
+`buildRoom()` takes its numbers from `DATA` (imported as `D`), never from literals: sizes and positions come from `room.yaml`, and everything derived from them is calculated in `room.js`. `config.js` uses top-level `await` to load the file, so every module that imports it waits until it's ready. A YAML syntax error stops the page; check the console after editing the file.
 
 ## Render loop order
 

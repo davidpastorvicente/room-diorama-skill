@@ -63,14 +63,23 @@ Most correction rounds come from measuring to a different reference than the use
 - A footprint given as "A × B": say which you took as width (along the front) and which as depth. Users often give it in the other order. Restate it in your report so a swap is caught at once.
 - Positions of objects on shelves: distances from the back, from a side and from posts, with no overlap. "Behind the post" means clear of it, not touching it.
 
-## Keep a measurements ledger
+## `room.yaml`: the single source of truth
 
-For anything beyond a quick sketch, create a `MEASUREMENTS.md` (in the user's language) next to the project. Group it by area (each wall, then each piece of furniture) and mark every value:
-- ✅ confirmed by the user or a product page;
-- 📐 taken from the plan;
-- ⬜ estimated.
+Every measurement lives in `room.yaml`, at the project root. `room.js` reads the values from there, so there is no separate list to keep in sync with the code. It is also what the user reads to see what's still a guess, and it survives context resets.
 
-Then go **group by group**: ask for the ⬜ values of one wall or piece together (or one by one if the user prefers), apply them, screenshot, update the ledger, and move to the next group. The ledger is what the user reads to see what's still a guess, and it survives context resets.
+- **Write it in the user's language**: comments, notes and the measurement keys. It's their file. The template's header explains the conventions and markers; translate it too. `config.js` reads a few keys by name (`title`, `language`, `storage_key`, `location`, `routine`); if you translate those, update the mapping in `config.js` as well.
+- **Group it by area**: location and routine first, then the room, then each wall in the order you walk round the room (say which wall is which at the top), then each piece of furniture and the objects on it.
+- **Each value exactly once.** Anything that can be calculated from other values is left out, and `room.js` works it out: a centre, the far edge, a gap, the height of each compartment from the total height and the board thickness. Write down what the user measured, not what you calculated.
+- **Keep names consistent**: `from_floor` = from the floor to the bottom edge; `from_<thing>` = from the edge of the object to `<thing>`; `centre_from_<thing>` when the user measured to a centre. Say in a comment when a distance is to a wall rather than to the skirting or casing, or the other way round.
+- **Mark every value** in a comment at the end of the line:
+  - no marker: confirmed by the user, a product page or a manual;
+  - `# 📐` taken from the plan;
+  - `# ⬜` estimated from the photos;
+  - `# ref` reference only (e.g. a manual's overall size): the model is shaped to it but doesn't read it.
+- **Notes go next to the value they explain**, as comments: what it was measured to, a rounding done so the totals add up, a product name.
+- Lists of similar things (shelf boards, picture frames in a collage) are YAML lists, so `room.js` can loop over them.
+
+Then go **group by group**: ask for the ⬜ values of one wall or piece together (or one by one if the user prefers), write them into `room.yaml`, remove their markers, screenshot, and move to the next group.
 
 ## Questions worth asking (batch them)
 
@@ -80,7 +89,7 @@ Then go **group by group**: ask for the ⬜ values of one wall or piece together
 - What to omit: clothes on chairs, cables, clutter, personal photos (use abstract textures instead), bedding details.
 - Which pieces should be draggable, and any daily routine (when the blind goes down, when lamps/TV are on, where things go at night).
 - UI language, title shown in the corner.
-- The user's own words for things ("terrace" vs "balcony", their names for each wall). Use them consistently in replies, comments and the ledger.
+- The user's own words for things ("terrace" vs "balcony", their names for each wall). Use them consistently in replies, comments and `room.yaml`.
 - For each soft item, how it is in real life: bedspread tucked or hanging, cushions as one piece or separate.
 
 Don't ask what you can measure or reasonably assume; state assumptions in your report instead. Don't ask about things the camera never shows (the shape of a ceiling light, what's inside a closed wardrobe).

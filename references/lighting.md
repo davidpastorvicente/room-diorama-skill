@@ -1,6 +1,6 @@
 # Lighting, time and weather
 
-All of this is already implemented in `env.js` + `main.js`; a new room only declares its `lights` and `windows` in `room.js` and sets `config.js`.
+All of this is already implemented in `env.js` + `main.js`; a new room only declares its `lights` and `windows` in `room.js` and sets `location` and `routine` in `room.yaml`.
 
 ## How the ambience works
 
@@ -39,16 +39,20 @@ windows: [{ center: V(cm(-4), cm(155), cm(160)), inward: V(1, 0, 0), width: 0.95
 ```
 `center` = middle of the glass just inside it (room-local m), `inward` = unit vector into the room, `width/height` of the glass in m, optional `blind` pivot and `strength` multiplier (e.g. 0.6 for a small or north-facing window).
 
-## Routine and blinds (`config.js`)
+## Routine and blinds (`room.yaml`)
 
-```js
-routine: { wake: 8, sleep: 0.5, blind: { night: 1, day: 0 } }
+```yaml
+routine:
+  wake: "08:00"
+  sleep: "00:30"
+  blind_lowered_pct: { night: 100, day: 0 }
+  lamp_from: "23:00"
 ```
-`blind` = fraction lowered (0 = fully up). Users often want something like "down at night, ~80% up by day" → `{ night: 1, day: 0.2 }`. The blind is down when the sun is below −1°. For more complex rules (half down at siesta, down while sleeping) edit the `blind` line in `computeAmbience`.
+`config.js` turns these into `CONFIG.routine` (`wake`, `sleep` in decimal hours; `blind` as a 0–1 fraction lowered). Users often want something like "down at night, ~80% up by day" → `{ night: 100, day: 20 }`. Hours for individual lights and schedules (`lamp_from`, `tv_from`…) also go here; `room.js` reads them with `hours(R.lamp_from)`. The blind is down when the sun is below −1°. For more complex rules (half down at siesta, down while sleeping) edit the `blind` line in `computeAmbience`.
 
 ## Orientation
 
-`planNorth` decides where sunlight lands, which users recognise immediately ("the sun comes in the afternoon"). Find it from: the user, a map of the address (the façade the window is on), or the plan's north arrow. If unknown, choose one, state it, and ask. Test with `?t=` at morning and late afternoon and check the sun patch moves as expected.
+`location.plan_north` in `room.yaml` (`CONFIG.planNorth` in code) decides where sunlight lands, which users recognise immediately ("the sun comes in the afternoon"). Find it from: the user, a map of the address (the façade the window is on), or the plan's north arrow. If unknown, choose one, state it, and ask. Test with `?t=` at morning and late afternoon and check the sun patch moves as expected.
 
 ## Tuning the look
 

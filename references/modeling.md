@@ -15,10 +15,11 @@
 ## 1. Conventions
 
 - **Author in centimetres, convert with `cm()`**. 1 three.js unit = 1 m. All helper arguments are cm.
+- **Measurements come from `room.yaml`** (`import { DATA as D } from './config.js'`). Give the main room lines short names at the top (`const XE = D.room.width`) and calculate everything else from them: centres, far edges, the spot a piece stands on. Only unmeasured modelling details (bevels, seams, thicknesses nobody will check) are literals.
 - **Room-local origin** = an inner corner of the room (usually where two walls meet at the plan's top-left). `X` → east/right on the plan, `Z` → south/down on the plan, `Y` up. Walls outside the interior have negative or beyond-interior coordinates (e.g. a 25 cm façade at `x -25..0`).
 - `ROOM` holds outer extents (incl. walls) and the clear interior. `root` is offset so the room is centred at the world origin; `room.toWorld(v)` converts room-local metres to world.
 - Name sides by compass letter as seen on the plan: `N` (−Z wall), `S` (+Z), `W` (−X), `E` (+X), even if the real orientation differs; the real compass is only `CONFIG.planNorth`.
-- Use the **extents form** everywhere (`x0, x1, y0, y1, z0, z1`): it maps 1:1 to plan numbers and makes corrections trivial ("shelf ends at the divider" = change one number).
+- Use the **extents form** everywhere (`x0, x1, y0, y1, z0, z1`), computed from the measurements (`const bx1 = bx0 + D.bed.width`). Corrections then come down to changing one value ("shelf ends at the divider").
 - Comment each element with what it is, in words the user would use ("// shelf 2: from the right side to divider 2 (L corner)"). Later corrections arrive as "that shelf" and you need to grep for it.
 
 ## 2. Helpers (already in the template)
@@ -29,9 +30,9 @@
 | `cyl(r, h, mat, x, y0, z, seg)` | Vertical cylinder standing on `y0`. Lamps, pots, legs, speakers. |
 | `soften(mesh, amp, seed, freq)` | Lumpy top for duvets, pillows, cushions. Use on rounded boxes; `amp` in metres (`cm(0.6–1)`). |
 | `wall(side, x0,x1,y0,y1,z0,z1)` | Wall piece: goes into the side's fold group + an invisible full-height shadow proxy. |
-| `skirting(side, x0,x1,z0,z1,h)` | Skirting board on a wall face (1.2 cm thick, 7 cm high by default). |
+| `skirting(side, x0,x1,z0,z1,h)` | Skirting board on a wall face (`skirting` thickness and height in `room.yaml` by default). |
 | `onWall(face, u, at, build)` | Group mounted on a wall face; inside `build(g)` use local cm with +X = viewer's right, +Y up, +Z out of the wall (surface at z=0). Lands in that side's `decor` (hidden while the wall is folded). |
-| `wallSwitch(g,x,y)`, `socket(g,x,y)`, `picture(g,x,y,w,h,map)` | Fittings to use inside `onWall`. |
+| `wallSwitch(g,x,y,s)`, `socket(g,x,y,s)`, `picture(g,x,y,w,h,map)` | Fittings to use inside `onWall`. |
 
 Add your own small helpers for anything repeated (knobs on a rail, drawer fronts, shelf boards). Keep them local to `buildRoom`.
 
@@ -116,7 +117,7 @@ General: build each piece as a `Group` named after it; put static ones in `furni
 ## 7. Wall fittings and decor
 
 Use `onWall(face, u, at, g => ...)`:
-- Switches: `wallSwitch(g, x, y)` — plate 8.6 cm with a rocker and a seam line, centre height from photos (often ~90–110 cm; next to a bed sometimes lower). Keep paired switches at matching heights if they are in reality.
+- Switches: `wallSwitch(g, x, y, s)` — plate `s` across (8.6 cm by default) with a rocker and a seam line, centre height from photos (often ~90–110 cm; next to a bed sometimes lower). Keep paired switches at matching heights if they are in reality.
 - Sockets: `socket(g, x, y)`.
 - Thermostats: white rounded box 7×12×1.6 cm with a small dark display.
 - Frames/posters: `picture(g, x, y, w, h, map)` with `posterTexture()` / `photoTexture(seed)`, or a custom canvas texture reproducing the real print (text, skylines, shapes). Collages: list of `[x0, x1, y0, y1]` measured from the photo, frames with slightly varying depth.

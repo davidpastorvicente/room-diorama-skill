@@ -9,7 +9,7 @@ cd <project> && python3 -u serve.py [port]     # run in the background; default 
 ```
 `serve.py` sends `Cache-Control: no-cache` and has a large accept queue. Plain `python -m http.server` causes stale ES modules (edits "don't apply") and connection resets when ~20 modules load at once.
 
-If modules still look stale in an already-open tab, refetch them inside the page and reload:
+`room.yaml` is always fetched with `no-cache`, so a reload is enough after editing it. If modules still look stale in an already-open tab, refetch them inside the page and reload:
 ```js
 async () => { for (const f of ['src/main.js','src/room.js','src/env.js','src/textures.js','src/config.js'])
   await fetch(f, { cache: 'reload' }); location.reload(); }

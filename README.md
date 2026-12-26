@@ -21,8 +21,9 @@ The result is a static web page (no build step) with:
 - a clean glass UI that works on desktop and phones, in English or Spanish
   (other languages are easy to add)
 
-The agent writes one file, `src/room.js`, from your sources. The bundled
-template already contains the engine. Most of the work is in getting the room
+The agent writes the room's measurements into `room.yaml`, the single source
+of truth you can read and edit, and the geometry that uses them into
+`src/room.js`. The bundled template already contains the engine. Most of the work is in getting the room
 *right*: real measurements, proportions checked against the photos, and
 structure copied exactly. Each step is verified with screenshots.
 
@@ -37,8 +38,8 @@ structure copied exactly. Each step is verified with screenshots.
 | `references/interaction.md` | Camera and controls, movable furniture, collisions, saved layouts, time-of-day schedules |
 | `references/architecture.md` | How the engine fits together, the `buildRoom()` contract, URL parameters, extending it |
 | `references/verification.md` | Local server, screenshots, framing close-ups, what to check, common pitfalls |
-| `scripts/scaffold.py` | Creates a project from the template and downloads three.js into `vendor/` |
-| `assets/template/` | The project template: engine (`main.js`, `env.js`, `skyfx.js`), procedural textures, UI, no-cache dev server and a sample room |
+| `scripts/scaffold.py` | Creates a project from the template and downloads three.js and js-yaml into `vendor/` |
+| `assets/template/` | The project template: engine (`main.js`, `env.js`, `skyfx.js`), procedural textures, UI, no-cache dev server and a sample room (`room.yaml` + `src/room.js`) |
 
 ## Install
 
