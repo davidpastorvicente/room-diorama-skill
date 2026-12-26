@@ -16,26 +16,29 @@ Every frame `computeAmbience(date, weather, room.lights)` returns targets; `main
 ## Declaring lamps (`room.lights`)
 
 ```js
+const CL = D.ceiling_light; // positions and hours come from room.yaml
 lights: [
-  { id: 'ceiling', label: 'Ceiling light', position: V(cm(190), cm(248), cm(150)), color: '#ffe4c4',
-    intensity: 9, castShadow: true, envBoost: 0.12, to: 23, whenDark: true },
-  { id: 'bedside', label: 'Lamp', position: V(cm(319), cm(78), cm(22)), color: '#ffb35c',
-    intensity: 1.6, distance: 3.5, from: 23, emissive: [[M.lampShade, 1.6]] },
-  { id: 'tv', label: 'TV', parent: tv, position: V(-0.2, 1.21, 0), color: '#7c9cff',
-    intensity: 0.7, distance: 3, from: 22, to: 24, flicker: true, emissive: [[M.screen, 0.9]] },
+  { id: 'ceiling', label: 'Ceiling light', position: V(cm(CL.from_west), cm(H - CL.drop), cm(CL.from_north)), color: '#ffe4c4',
+    intensity: 9, castShadow: true, envBoost: 0.12, to: hours(R.ceiling_light_until), whenDark: true },
+  { id: 'bedside', label: 'Lamp', position: V(cm(lx), cm(shadeY + LA.shade.height / 2), cm(lz)), color: '#ffb35c',
+    intensity: 1.6, distance: 3.5, from: hours(R.lamp_from), emissive: [[M.lampShade, 1.6]] },
+  { id: 'tv', label: 'TV', parent: tv, position: V(-0.2, cm(screenY), 0), color: '#7c9cff',
+    intensity: 0.7, distance: 3, from: hours(R.tv_from), to: hours(R.tv_to), flicker: true, emissive: [[M.screen, 0.9]] },
 ]
 ```
+- `label` is shown in the status text: write it in the UI language (`language` in `room.yaml`).
 - `position` is room-local metres, or local to `parent` if given (use a parent for lights on movable furniture so they follow it).
 - On while the local hour is in `[from, to)` — wraps past midnight (`from: 23, to: 0.5`). Defaults: `from = routine.wake`, `to = routine.sleep`. `whenDark: true` → only when it's dark inside (night, or heavy overcast with low sun).
 - `emissive`: `[material, intensity]` pairs that glow with the light (lamp shades, screens, LED strips).
 - `flicker`: TV-like modulation. `envBoost`: adds ambient fill (use for the main ceiling light so the whole room brightens, not just a hotspot).
 - Typical intensities (physically based, decay 2): ceiling 6–12 with castShadow; table/bedside lamp 1–2.5, distance 3–4; screen glow 0.5–1; LED strip 0.5–1 per point.
-- Translate the user's routine literally: "the TV is on from 22 to 00" → `from: 22, to: 24`. If a movable's schedule and its light describe the same habit, keep their hours in sync.
+- Translate the user's routine literally into `room.yaml`: "the TV is on from 22 to 00" → `tv_from: "22:00"`, `tv_to: "24:00"`. If a movable's schedule and its light describe the same habit, read both from the same keys so they stay in sync.
 
 ## Declaring windows (`room.windows`)
 
 ```js
-windows: [{ center: V(cm(-4), cm(155), cm(160)), inward: V(1, 0, 0), width: 0.95, height: 1.2, blind: blindPivot, strength: 1 }]
+windows: [{ center: V(cm(-4), cm((wy0 + wy1) / 2), cm((wz0 + wz1) / 2)), inward: V(1, 0, 0),
+  width: cm(WI.width - 2 * WI.frame), height: cm(WI.height - 2 * WI.frame), blind: blindPivot, strength: 1 }]
 ```
 `center` = middle of the glass just inside it (room-local m), `inward` = unit vector into the room, `width/height` of the glass in m, optional `blind` pivot and `strength` multiplier (e.g. 0.6 for a small or north-facing window).
 

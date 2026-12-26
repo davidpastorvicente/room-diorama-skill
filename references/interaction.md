@@ -34,16 +34,17 @@ schedules: {
   tv: {
     default: 'parked',
     spots: {
-      parked: { x: cm(75), z: cm(24), r: Math.PI / 2 },
-      watch:  { x: cm(220), z: cm(266), r: -Math.PI / 2 },
+      // measured to the edge of the stand (room.yaml); sd/sw = half its depth/width
+      parked: { x: cm(TV.parked.from_west + sw), z: cm(TV.parked.from_north + sd), r: Math.PI / 2 },
+      watch:  { x: cm(bxm), z: cm(ZS - TV.watching.from_south - sd), r: -Math.PI / 2 },
     },
-    slots: [{ spot: 'watch', from: 22, to: 24 }], // local hours, [from, to), can wrap midnight
+    slots: [{ spot: 'watch', from: hours(R.tv_from), to: hours(R.tv_to) }], // local hours, [from, to), can wrap midnight
   },
 },
 ```
 - The key must also be in `movables`. When the slot changes it rolls smoothly to the new spot (and nudges if something is in the way). On load it snaps.
 - The user can still drag/rotate it; the adjusted pose is remembered **per spot** (`<storageKey>.spots`), so "move the TV a bit left at night" doesn't change its daytime place. Only spots the user adjusted are stored.
-- Spots usually come as measurements ("N cm from the wardrobe, centred on the bed", "against the skirting, N cm from the door"). Convert them with the piece's real footprint and its rotation: the edge of the base, not its origin, is what's measured.
+- Spots usually come as measurements ("N cm from the wardrobe, centred on the bed", "against the skirting, N cm from the door"). Write the measurement in `room.yaml` and convert it in `room.js` with the piece's real footprint and its rotation: the edge of the base, not its origin, is what's measured.
 - Reset restores all spots. Lights parented to the object (TV glow) follow it.
 - Rotation reminder: with `rotation.y = θ`, a local direction (x, z) becomes (x cosθ + z sinθ, −x sinθ + z cosθ). E.g. a screen facing local −X faces +Z at θ = +π/2 and −Z at θ = −π/2.
 
