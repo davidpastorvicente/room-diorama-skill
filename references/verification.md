@@ -59,7 +59,10 @@ async () => {
 
 - **Blank screenshot**: the tab wasn't in front, or the screenshot was taken before the first frame. Select the tab with bringToFront and wait.
 - **Edit not visible**: the browser cache. Use `serve.py`, hard-reload, or refetch with `cache: 'reload'`.
-- **Furniture in odd places after an edit**: an old saved layout in localStorage. The engine resets poses that don't fit, but when testing defaults, clear `<storageKey>.layout` and `<storageKey>.spots`.
+- **Furniture in odd places after an edit**: an old saved layout in localStorage. The engine stores only poses the user actually dragged and resets poses that no longer fit, but when testing defaults, clear `<storageKey>.layout` and `<storageKey>.spots`. Never clear the user's own storage silently; tell them about the reset button instead.
+- **Animated parts** (recliners, folding pieces, blinds): screenshot the start, the middle and the end. Joints often only show halfway.
+- **Inside-out surfaces** on custom geometry: wrong triangle winding (see modeling.md).
+- **Scripted edits** that replace text: make sure the search string occurs exactly once. A replace-all on a common line (a shared `box(...)` call) silently edits another object.
 - **Things floating or sunk**: compare `y0` with the top of whatever supports the object (mattress height, shelf board top).
 - **Z-fighting (flicker)**: coplanar faces. Offset decor by 0.02–0.05 cm from walls and boards.
 - **Light through walls**: a missing shadow proxy (use `wall()`, not a bare `box()`, for structure) or a missing ceiling proxy.

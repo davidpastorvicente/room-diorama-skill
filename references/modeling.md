@@ -50,6 +50,8 @@ wall('W', -25, 0, 220, H, 110, 210);  // above the head
 - Pillars, boxed ducts, alcove backs: more `wall()` pieces on the side they belong to. Add a `fixedBoxes` entry for the pillar if furniture could be dragged into it.
 - Wall materials: `M.wallMats` puts the dark `cap` colour on the top face, so cut walls read as a clean section.
 - **Cutaway**: every frame the side whose `normal` faces the camera scales its `walls` group down to `CUT` (13%) and hides its `decor`. Anything that should disappear with a wall (frames, switches, curtains, window frames) goes in `sides[X].decor`; anything that should fold (tall built-ins against that wall) goes in `sides[X].walls`. Shadow proxies keep sunlight and shadows identical whether walls are cut or not; the ceiling proxy stops the sun from lighting the room through the open top.
+- **Skirting at corners**: at inside corners the two runs just butt. At every *outside* corner (pillar, wall return, the edge of a niche) one run must carry on past the wall face by the skirting thickness (1.2 cm), or a notch shows exactly where users look. After building the shell, walk round the room and check each outside corner.
+- **Measure to the wall face, not to the skirting**: users measure furniture gaps from the plaster. "Against the skirting" means `wall + skirting thickness`.
 - **Floor**: one plane per rectangular patch (L-shaped rooms = several patches); set the texture `repeat` from real size (`size_cm / 120` for the plank texture). Thresholds under doors are small floor-material boxes. Under the room: `slab` + `plinth` give the floating-diorama base.
 
 ## 4. Windows, blinds, curtains
@@ -83,16 +85,33 @@ geo.computeVertexNormals();
 General: build each piece as a `Group` named after it; put static ones in `furniture` and in `obstacles` (for collisions). Match proportions to photos before details.
 
 - **Bed**: base box (white/wood, `r:1`) + recessed dark kick (3 cm, inset 1 cm) + mattress (`M.sheet`, `r:5`) + duvet `soften(box(..., M.duvet, {r:6}), cm(0.9))` overhanging sides/foot by 2–4 cm and dropping ~30 cm + pillows (separate softened boxes, or covered by the duvet if that's how the bed is made). Headboard: upholstered box `r:3` or panel. Check width against the photo (pillars, windows).
+  - Ask whether the bedspread is **tucked in** or **hanging**, and down to what height. A 230 × 250 bedspread on a 135 bed hangs almost to the floor unless it's tucked.
+  - When the user wants the duvet and pillow to read as **one soft piece**, a softened box isn't enough. Drape a single `PlaneGeometry`: unfold it as top + rounded edge (quarter circle) + vertical drop on all four sides. Displace the top for the pillow bump and a gentle dome, and give the **UVs in unfolded centimetres / tile size**. This keeps the texture the same scale everywhere, with no stretching on the sides. Keep the side fullness **even down the whole drop** (ease in after the edge, ease out at the bottom; tuck inward if it's tucked). A `sin()` bulge peaking halfway down reads as "only the middle bulges".
+  - Match the real fabric pattern from the product page (quilting, waffle, stripes, knit) at its real scale. One texture tile = N real cells.
 - **Shelving / bookcases**: model every board as its own box, exactly where it is. For staggered/"zig-zag" units, each horizontal board runs from one side panel to *its* divider and stops there (L corner). Dividers sit on the board below and touch the one above. Use a local `o(y0, y1, z0, z1)` helper with a fixed depth. Then simple shapes for contents (cylinders for jars/speakers/lamps, boxes for books, a textured plane for a photo).
 - **Sofas / armchairs**: seat block + seat cushion + back (rotated a few degrees) + headrest + two arms, all `M.fabric` with `r: 5–7`; dark recessed plinth. Origin at footprint centre so it can rotate when dragged.
+  - Check which parts are **one upholstered piece** in reality: a back cushion running into the headrest, or a seat cushion that carries on down the front and folds out as the footrest of a recliner. Two stacked boxes always show a joint, so users ask to "join them". Build such parts as a **swept soft tube**: a superellipse cross-section (`|cos|^0.25`, `|sin|^0.25` gives a soft box) placed along a centre line, with rounded end caps. For a recliner the centre line is straight along the seat, then an arc of radius ≈ half the thickness, then the footrest. Animate the arc angle from 90° (hanging) to 0° (flat) and rebuild the positions each frame. That is a few thousand vertices, which is cheap.
+  - **Seams and folds**: a dark line box on upholstery looks stuck on. Model a fold as a shallow narrow dip in the geometry (Gaussian, about 2–3 cm deep and 2–3 cm wide), with the fabric slightly fuller on each side of it. Light and shadow then draw the line.
+  - Recliner states: verify upright, halfway and fully reclined.
 - **Desks/tables**: top board (wood, `r:0.5`) + legs (boxes or cylinders) + a couple of objects.
 - **Office chair**: seat + back + post + star base (two crossed thin boxes).
 - **TV on a stand**: base plate + wheels + column + mounting plate + panel (`M.black`, `r:0.8`) + screen plane with `M.screen` (emissive, driven by a `lights` entry with `flicker`).
+  - Get the panel size from the model number. Online "product dimensions" usually include the feet, so the panel height is a few cm less.
+  - Copy what's visible in the photo (base material and outline, column steps, trim rings, bracket parts showing below the panel). Leave out what's hidden behind the panel.
+  - Ask how heights are measured. "From the base to the bottom of the TV" is not "from the floor".
 - **Lamps**: base cylinder + shade cylinder with `M.lampShade` (emissive driven by its light). The light position sits inside the shade.
 - **Plants**: pot cylinder + a few `IcosahedronGeometry` blobs or cones for leaves.
 - **Mirror**: thin white/black frame box + plane with `M.mirror`-like material (metalness 1, low roughness, `emissiveMap: T.mirrorTexture()` to fake reflections cheaply). Leaning mirrors: rotate around X by `asin(foot_offset / height)`.
 - **Rugs**: thin box 0.5–1 cm with a fabric texture.
 - **Soft clutter** (folded throws, clothes): `soften()` boxes — but only if the user wants them.
+
+### Geometry beyond boxes
+
+- **`RoundedBoxGeometry` limits**: the corner radius is clamped to half the smallest dimension. A 1 cm-thick ring around a post with 2 cm corners therefore comes out square-cornered and sticks out. The geometry also has no vertices in the middle of its faces, so it can't be bent or dented. Use instead:
+  - `ExtrudeGeometry` of a `Shape` for flat outlined parts: trim rings that hug a rounded post (same corner radius, ~1–2 mm proud), boards with curved or bulging edges, round ceiling plates. Rotate by `-π/2` around X so the extrusion goes up. Top-face UVs are in shape units, so set the texture scale accordingly.
+  - Custom `BufferGeometry` for soft or bending parts (sweeps, drapes). After writing the index, check a screenshot: a surface that looks **inside out** (lit from the wrong side, edges visible through it) has reversed winding, so swap two indices per triangle.
+- Compute normals after displacing (`computeVertexNormals()`), and bounding volumes if the geometry is rebuilt at runtime.
+- **What the camera never sees**: the ceiling isn't drawn in a cut-away diorama, so ceiling lights, smoke detectors and the like need only their position (for light and shadows), not a model. Don't spend questions on their shape.
 
 ## 7. Wall fittings and decor
 
@@ -127,7 +146,10 @@ Use `onWall(face, u, at, g => ...)`:
 | Wardrobe | 55–62 deep, 200–240 high |
 | Sofa | seat 42–46, back 80–95, depth 85–100 |
 | Armchair / recliner | 75–90 wide, 90–105 high |
-| TV 43"/55"/65" | panel ≈ 97×57 / 123×71 / 145×83 |
+| TV 32"/43"/55"/65" | panel ≈ 72×43 / 97×57 / 123×71 / 145×83 |
+| Recliner | seat 45–50; extended length 150–170 |
+| Bedspread / duvet | 230×250 (135–150 beds), 260×260 (160–180) |
+| AC return grille | frame 0.5–2 wide, egg-crate core |
 | Bookcase shelf spacing | 25–40; board 1.8–2.5 thick, 25–35 deep |
 | Radiator | 60 high, 10 deep, 10–15 off the floor |
 

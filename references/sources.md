@@ -46,6 +46,32 @@ Then every "move it to the right" or "this goes on the left" from the user can b
 ### Materials and colour
 Sample colours from well-lit parts of the photos, then nudge for the renderer (ACES tone mapping darkens and desaturates a bit: start slightly lighter). Note finishes: matte wall paint, gloss lacquer, oak melamine, anthracite aluminium, chrome, fabric weave, quilted duvet.
 
+## Product pages and manuals
+
+Users often answer "it's this one" with a link. That is usually better than a tape measure: it gives exact sizes, the pattern and the colour.
+- **IKEA and similar shops**: the HTML embeds the measurements as JSON (`"label":"Ancho","text":"60 cm"`). `curl` the page and grep for them instead of reading the whole page.
+- **Amazon** often answers 503 to plain fetches. Open it in the browser tool and read `document.body.innerText` for "Dimensiones del producto" / "Product dimensions". The order is usually depth × width × height, and for TVs it **includes the feet**.
+- **Assembly manuals (PDF)** list every part with its size and count. Use them for frames, shelves and recliners. Ask where any unexplained part goes instead of guessing.
+- Take the **pattern and colour** from the product photos too (waffle weave, quilting, wood tone).
+
+## Measurement conventions (agree them, write them down)
+
+Most correction rounds come from measuring to a different reference than the user did. Settle these early and keep them:
+- Distances to a wall are to the **wall face**, not to the skirting. "Against the skirting" means the skirting thickness.
+- Doors: to the **casing** (the part that sticks out) unless the user says the leaf.
+- Heights: from the floor, unless the user says "from the base / from the seat / from the shelf". Ask when it could be either.
+- A footprint given as "A × B": say which you took as width (along the front) and which as depth. Users often give it in the other order. Restate it in your report so a swap is caught at once.
+- Positions of objects on shelves: distances from the back, from a side and from posts, with no overlap. "Behind the post" means clear of it, not touching it.
+
+## Keep a measurements ledger
+
+For anything beyond a quick sketch, create a `MEASUREMENTS.md` (in the user's language) next to the project. Group it by area (each wall, then each piece of furniture) and mark every value:
+- ✅ confirmed by the user or a product page;
+- 📐 taken from the plan;
+- ⬜ estimated.
+
+Then go **group by group**: ask for the ⬜ values of one wall or piece together (or one by one if the user prefers), apply them, screenshot, update the ledger, and move to the next group. The ledger is what the user reads to see what's still a guess, and it survives context resets.
+
 ## Questions worth asking (batch them)
 
 - Missing dimensions or ceiling height.
@@ -54,5 +80,7 @@ Sample colours from well-lit parts of the photos, then nudge for the renderer (A
 - What to omit: clothes on chairs, cables, clutter, personal photos (use abstract textures instead), bedding details.
 - Which pieces should be draggable, and any daily routine (when the blind goes down, when lamps/TV are on, where things go at night).
 - UI language, title shown in the corner.
+- The user's own words for things ("terrace" vs "balcony", their names for each wall). Use them consistently in replies, comments and the ledger.
+- For each soft item, how it is in real life: bedspread tucked or hanging, cushions as one piece or separate.
 
-Don't ask what you can measure or reasonably assume; state assumptions in your report instead.
+Don't ask what you can measure or reasonably assume; state assumptions in your report instead. Don't ask about things the camera never shows (the shape of a ceiling light, what's inside a closed wardrobe).

@@ -13,7 +13,7 @@ The bundled template already contains the whole engine (renderer, camera, lighti
 
 ### 1. Gather sources and ask what's missing
 
-Read `references/sources.md` first. It explains how to pull measurements out of plans and photos and how to map photo directions onto the model's axes.
+Read `references/sources.md` first. It explains how to pull measurements out of plans, photos, product pages and manuals, how to map photo directions onto the model's axes, and which measuring conventions to agree with the user.
 
 Before writing geometry, make sure you know (ask in one batch, using the question tool, for anything the sources don't settle):
 - **Footprint and openings**: wall lengths, thickness, ceiling height, doors and windows (position, width, height, sill), pillars, niches, built-ins.
@@ -22,6 +22,8 @@ Before writing geometry, make sure you know (ask in one batch, using the questio
 - **UI language and title** (reply and label in the user's language).
 - **What to include or leave out**: clutter, clothes, cables, personal items. Default to the clean, recognisable version. Users often want clutter removed, not reproduced.
 - **Which furniture should be movable** and whether anything changes with the time of day (blind position, a TV that's rolled out in the evening, lamps…).
+
+Once the first version is up, keep a **measurements ledger** (`MEASUREMENTS.md`, ✅ confirmed / 📐 from the plan / ⬜ estimated) and refine it group by group with the user. See `references/sources.md`.
 
 ### 2. Scaffold the project
 
@@ -58,6 +60,11 @@ Rules that come from real user corrections, and why they matter:
 - **Simplify contents, not structure.** Objects on shelves can be simple shapes, but the frame holding them must be exact.
 - **Write down the photo↔axis mapping in a comment** at the top of `room.js`, e.g. "photo 3 looks west, so photo-left = +Z". Most left/right mistakes come from skipping this.
 - **Keep tall built-ins against a wall in that side's `walls` group** so they fold down with the wall. Otherwise they block the view.
+- **Measure the way the user measures**: to the wall face (not the skirting), to the door casing, heights from the floor unless they say otherwise. For a footprint "A × B", state which you took as width. Swapped dimensions are the most common correction.
+- **When the user names a product, look it up** (IKEA, Amazon, manuals). Exact sizes, pattern and colour beat estimates.
+- **Soft one-piece things must look like one piece.** Upholstery that is one cushion in reality (back + headrest, seat + recliner footrest) and a bedspread over the pillow need custom geometry, not stacked boxes. Folds are dips in the surface, not dark lines. See `references/modeling.md`.
+- **Close every outside corner** of the skirting, and check joints wherever two parts meet.
+- **Use the user's vocabulary** for rooms, walls and objects, in replies and in code comments.
 
 ### 4. Verify visually, every stage
 
@@ -80,8 +87,8 @@ When the user asks for behaviour, not geometry, the engine already supports thes
 
 ## Reference files
 
-- `references/sources.md`: reading floor plans (rect lists, SVG, images, PDFs), photos (viewpoint, axis mapping, measuring by proportion), which questions to ask.
-- `references/modeling.md`: conventions, helpers, recipes for every common element, materials and textures, standard dimensions.
+- `references/sources.md`: reading floor plans (rect lists, SVG, images, PDFs), photos (viewpoint, axis mapping, measuring by proportion), product pages and manuals, measuring conventions, the measurements ledger, which questions to ask.
+- `references/modeling.md`: conventions, helpers, recipes for every common element (including one-piece upholstery, draped bedspreads and extruded trims), materials and textures, standard dimensions.
 - `references/lighting.md`: sun/moon, weather, the `lights` and `windows` specs, routine and blinds, tuning brightness, orientation.
 - `references/interaction.md`: movables, collisions, saved layouts and migrating them, time-of-day schedules, camera and controls.
 - `references/architecture.md`: how the engine fits together, what `buildRoom()` must return, and how to extend the UI or add features.
